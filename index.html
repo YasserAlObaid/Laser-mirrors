@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>ليزر المرايا</title>
+<style>
+:root{--neon:#22e6ff;--pink:#ff2a6d;--red:#ff3b4e;--gold:#ffd23f;--bg:#05070f;--panel:rgba(10,18,38,.78);--text:#d8f6ff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,"Noto Sans Arabic","Geeza Pro","Arial",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+body{background:
+  radial-gradient(ellipse at 50% -10%,rgba(34,230,255,.18),transparent 55%),
+  radial-gradient(ellipse at 50% 120%,rgba(255,42,109,.14),transparent 55%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),
+  var(--bg)}
+button{font-family:inherit;cursor:pointer;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 10px 6px;padding-top:max(10px,env(safe-area-inset-top))}
+.chip{background:var(--panel);border:1px solid rgba(34,230,255,.35);border-radius:14px;padding:7px 11px;box-shadow:inset 0 0 14px rgba(34,230,255,.12),0 0 10px rgba(34,230,255,.08);font-weight:700;white-space:nowrap;font-size:clamp(.82rem,3.4vw,1.05rem);display:flex;align-items:center;gap:5px}
+.chip b{color:#fff;text-shadow:0 0 8px var(--neon)}
+.iconbtn{background:var(--panel);border:1px solid rgba(34,230,255,.35);border-radius:12px;width:40px;height:38px;font-size:1.1rem;flex:none}
+.iconbtn:active{transform:scale(.94)}
+#shots{gap:2px;font-size:clamp(1rem,4.2vw,1.25rem)}
+.bat{display:inline-block;transition:.3s}
+.bat.empty{filter:grayscale(1) brightness(.45);opacity:.35;transform:scale(.85)}
+#timer{min-width:74px;justify-content:center}
+body.alarm #timer{animation:blink .5s steps(2,start) infinite;background:#9e0018;border-color:#ff5a6a;box-shadow:0 0 18px rgba(255,30,60,.8)}
+#lvTitle{text-align:center;font-size:clamp(.85rem,3.6vw,1rem);color:#9fdcff;padding:2px 10px 0;min-height:1.4em;text-shadow:0 0 8px rgba(34,230,255,.5)}
+#lvTitle span{color:var(--gold)}
+#stage{flex:1;position:relative;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
+#alarmFx{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 24px rgba(255,0,40,.75)}
+body.alarm #alarmFx{animation:alarmPulse .9s ease-in-out infinite}
+#bar{display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
+#fire{font-size:clamp(1.25rem,5vw,1.6rem);font-weight:800;padding:13px 52px;border-radius:999px;border:2px solid #ff8a3d;color:#fff;
+  background:radial-gradient(circle at 50% 30%,#ff7a3d,#c2132f 70%);box-shadow:0 0 26px rgba(255,80,40,.6),inset 0 2px 0 rgba(255,255,255,.35);text-shadow:0 2px 4px rgba(0,0,0,.4);transition:.15s}
+#fire:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 36px rgba(255,90,40,.85),inset 0 2px 0 rgba(255,255,255,.35)}
+#fire:not(:disabled):active{transform:scale(.96)}
+#fire:disabled{filter:grayscale(.85);opacity:.45;cursor:default}
+@keyframes blink{50%{opacity:.35}}
+@keyframes alarmPulse{0%,100%{opacity:0}50%{opacity:1}}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,4,10,.8);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.overlay.show{display:flex;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.card{width:min(440px,100%);max-height:100%;overflow:auto;background:linear-gradient(160deg,rgba(14,28,58,.96),rgba(6,10,24,.97));border:1px solid rgba(34,230,255,.45);border-radius:22px;padding:24px 20px;text-align:center;box-shadow:0 0 40px rgba(34,230,255,.18),inset 0 0 30px rgba(34,230,255,.06);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.card h2{font-size:1.7rem;margin-bottom:8px}
+.card p{color:#a9cde6;line-height:1.7;margin-bottom:14px}
+.card.fail{border-color:rgba(255,59,78,.6);box-shadow:0 0 40px rgba(255,40,70,.25)}
+.card.fail h2{color:#ff5a6a;text-shadow:0 0 14px rgba(255,40,70,.8)}
+.card.win h2{color:var(--gold);text-shadow:0 0 14px rgba(255,210,63,.7)}
+.stars{font-size:2.6rem;letter-spacing:6px;margin:6px 0 10px;direction:ltr}
+.stars .on{color:var(--gold);text-shadow:0 0 14px rgba(255,210,63,.9);display:inline-block;animation:starIn .5s backwards}
+.stars .off{color:#2b3550}
+@keyframes starIn{from{transform:scale(0) rotate(-90deg)}to{transform:scale(1)}}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
+.btn{border:1px solid rgba(34,230,255,.6);background:rgba(34,230,255,.1);border-radius:14px;padding:11px 20px;font-size:1.02rem;font-weight:700;box-shadow:0 0 12px rgba(34,230,255,.15);transition:.15s}
+.btn:hover{background:rgba(34,230,255,.2)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(180deg,#22e6ff,#0a8fb8);color:#021018;border-color:#8ff4ff;box-shadow:0 0 20px rgba(34,230,255,.5)}
+.btn.danger{background:linear-gradient(180deg,#ff5a6a,#b3122a);color:#fff;border-color:#ff9aa5;box-shadow:0 0 20px rgba(255,59,78,.45)}
+/* menu */
+.logo{font-size:clamp(2.1rem,10vw,3rem);font-weight:900;color:#eaffff;letter-spacing:1px;
+  text-shadow:0 0 6px #fff,0 0 14px var(--neon),0 0 30px var(--neon),0 0 50px rgba(255,42,109,.6);animation:flick 4s infinite}
+@keyframes flick{0%,92%,100%{opacity:1}93%{opacity:.6}95%{opacity:1}96%{opacity:.7}}
+.sub{color:#8fbcd6;margin:6px 0 16px;font-size:.98rem}
+.beamline{height:3px;margin:4px auto 14px;width:70%;background:linear-gradient(90deg,transparent,var(--pink),#fff,var(--pink),transparent);box-shadow:0 0 12px var(--pink);border-radius:3px;animation:sweep 2.2s ease-in-out infinite}
+@keyframes sweep{0%,100%{width:30%}50%{width:80%}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 14px}
+.lv{aspect-ratio:1;border-radius:16px;border:1px solid rgba(34,230,255,.5);background:radial-gradient(circle at 50% 30%,rgba(34,230,255,.22),rgba(8,16,34,.9));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:1.5rem;font-weight:900;box-shadow:0 0 12px rgba(34,230,255,.15);transition:.15s}
+.lv small{font-size:.72rem;letter-spacing:1px;direction:ltr;color:var(--gold);font-weight:400}
+.lv small .off{color:#34405e}
+.lv:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 0 20px rgba(34,230,255,.4)}
+.lv:disabled{border-color:#253149;background:rgba(10,14,26,.9);color:#3c4a66;cursor:default;font-size:1.2rem}
+.total{color:var(--gold);font-weight:700;margin-bottom:12px}
+.help{text-align:right;background:rgba(34,230,255,.06);border:1px dashed rgba(34,230,255,.35);border-radius:14px;padding:12px 14px;margin:10px 0 4px;font-size:.92rem;line-height:1.85;color:#b9dcf0;display:none}
+.help.show{display:block}
+.vlist{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;margin:10px 0 14px;text-align:right;font-size:.95rem}
+.vlist div{display:flex;justify-content:space-between;background:rgba(255,255,255,.04);border-radius:10px;padding:6px 10px}
+.vlist span:last-child{direction:ltr;color:var(--gold)}
+.bulb{font-size:3.4rem;animation:glow 1.6s ease-in-out infinite;display:inline-block}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 8px #ffd23f)}50%{filter:drop-shadow(0 0 26px #fff3a8)}}
+@media (min-width:800px){#hud{max-width:760px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <button class="iconbtn" id="btnMenu" title="القائمة">☰</button>
+    <div class="chip" id="lvChip">المستوى <b id="lvNum">1/8</b></div>
+    <div class="chip" id="shots"></div>
+    <div class="chip" id="timer">⏱️ <b id="time">45</b></div>
+    <button class="iconbtn" id="btnSound" title="الصوت">🔊</button>
+  </header>
+  <div id="lvTitle"></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="alarmFx"></div></div>
+  <div id="bar">
+    <button class="iconbtn" id="btnRestart" title="إعادة المستوى">🔄</button>
+    <button id="fire">🔥 أطلق</button>
+  </div>
+</div>
+
+<!-- Menu -->
+<div class="overlay show" id="menu">
+  <div class="card">
+    <div class="logo">ليزر المرايا</div>
+    <div class="beamline"></div>
+    <div class="sub">وجّه شعاع الليزر بالمرايا لتصيب الهدف 🎯</div>
+    <div class="total" id="totalStars"></div>
+    <div class="grid" id="lvGrid"></div>
+    <div class="btns">
+      <button class="btn primary" id="btnPlay">▶ ابدأ</button>
+      <button class="btn" id="btnHelp">❓ كيف ألعب؟</button>
+    </div>
+    <div class="help" id="help">
+      • اضغط على أي مرآة زرقاء لتدويرها 90°.<br>
+      • المرايا <b style="color:#ff5a6a">الحمراء</b> مثبتة ولا تدور.<br>
+      • اضغط «🔥 أطلق» ليخرج الشعاع من المدفع وينعكس على المرايا.<br>
+      • أصب الهدف 🎯 وتجنّب القنابل 💣 والجدران.<br>
+      • لديك 3 طلقات 🔋 و45 ثانية فقط لكل مستوى.<br>
+      • ★★★ إذا حللت المستوى من الطلقة الأولى!
+    </div>
+  </div>
+</div>
+
+<!-- Result -->
+<div class="overlay" id="result"><div class="card" id="resCard"></div></div>
+
+<!-- Victory -->
+<div class="overlay" id="victory">
+  <div class="card win">
+    <div class="bulb">💡</div>
+    <h2>عبقري الضوء! 💡</h2>
+    <p>أنهيت المستويات الثمانية وروّضت شعاع الليزر.</p>
+    <div class="stars" id="vStars"></div>
+    <div class="total" id="vTotal"></div>
+    <div class="vlist" id="vList"></div>
+    <div class="btns">
+      <button class="btn primary" id="vMenu">🏠 القائمة</button>
+      <button class="btn" id="vAgain">🔁 العب من جديد</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*CORE-START*/
+// Legend: . empty | # wall | T target | X bomb | m "/" mirror | n "\" mirror
+//         M fixed "/" | N fixed "\" (red) | > < ^ v laser cannon (firing direction)
+const LEVELS = [
+  { name: "الشعاع الأول", hint: "اضغط على المرآة لتدويرها ثم اضغط أطلق", grid: [
+    "....T..",
+    ".......",
+    ".......",
+    ">...n..",
+    ".......",
+    "..#....",
+    "......."]},
+  { name: "انعطافتان", hint: "كل مرآة تغيّر اتجاه الشعاع 90°", grid: [
+    ".v...T.",
+    "...#...",
+    ".......",
+    ".m...n.",
+    ".......",
+    ".#...#.",
+    "......."]},
+  { name: "الممر الملتوي", hint: "تتبّع الطريق من المدفع إلى الهدف", grid: [
+    ".......",
+    ".n...m.",
+    ".......",
+    ">n..#..",
+    ".......",
+    ".#.....",
+    ".....T."]},
+  { name: "المرآة الحمراء", hint: "المرايا الحمراء مثبتة ولا يمكن تدويرها", grid: [
+    "....v...",
+    "........",
+    "....N..m",
+    "..T.....",
+    "........",
+    "...#....",
+    "..m....n",
+    "........"]},
+  { name: "حقل الألغام", hint: "احذر! إصابة القنبلة 💣 تُهدر طلقة", grid: [
+    "........",
+    ">....m..",
+    ".#......",
+    "...#....",
+    ".n...n.X",
+    "......T.",
+    ".m....n.",
+    "........"]},
+  { name: "المتاهة الضوئية", hint: "الشعاع يستطيع عبور مساره السابق", grid: [
+    "...#.....",
+    ".n....m..",
+    "....X....",
+    ".m..m....",
+    ".........",
+    "..n...M..",
+    "#........",
+    "....T..#.",
+    "..^......"]},
+  { name: "المختبر المغلق", hint: "مرآتان مثبتتان… خطّط قبل الإطلاق", grid: [
+    ".........",
+    "..M...N..",
+    ".........",
+    ".X..n..m.",
+    "......m.<",
+    "#........",
+    "..m.n..T.",
+    "........#",
+    "...#....."]},
+  { name: "التحدي الأخير", hint: "سبع مرايا وقنبلتان… أثبت عبقريتك", grid: [
+    "#......v.",
+    "....#....",
+    "...n...n.",
+    "......X..",
+    "..n..T...",
+    ".X.m..m..",
+    "........#",
+    "..N...n..",
+    "........#"]}
+];
+const DIRS = { ">": [1,0], "<": [-1,0], "^": [0,-1], "v": [0,1] };
+
+function parseLevel(def) {
+  const rows = def.grid.length, cols = def.grid[0].length;
+  const cells = []; let laser = null, target = null;
+  for (let r = 0; r < rows; r++) {
+    cells.push([]);
+    for (let c = 0; c < cols; c++) {
+      const ch = def.grid[r][c]; let k = null;
+      if (ch === "#") k = { t: "wall" };
+      else if (ch === "T") { k = { t: "target" }; target = { r, c }; }
+      else if (ch === "X") k = { t: "bomb" };
+      else if (ch === "m" || ch === "n" || ch === "M" || ch === "N") {
+        const o = (ch === "m" || ch === "M") ? "/" : "\\";
+        const ang = o === "/" ? -45 : 45;
+        k = { t: "mirror", o, fixed: ch === "M" || ch === "N", ang, disp: ang, wig: 0 };
+      } else if (DIRS[ch]) {
+        k = { t: "laser" }; laser = { r, c, dx: DIRS[ch][0], dy: DIRS[ch][1] };
+      }
+      cells[r].push(k);
+    }
+  }
+  return { rows, cols, cells, laser, target };
+}
+
+function trace(L) {
+  let { r, c, dx, dy } = L.laser;
+  const pts = [{ x: c + .5, y: r + .5 }], mirrors = [];
+  for (let s = 0; s < 500; s++) {
+    const nr = r + dy, nc = c + dx;
+    if (nr < 0 || nr >= L.rows || nc < 0 || nc >= L.cols) {
+      pts.push({ x: c + .5 + dx * .5, y: r + .5 + dy * .5 });
+      return finish(pts, mirrors, "out", null);
+    }
+    r = nr; c = nc;
+    const k = L.cells[r][c];
+    if (!k) continue;
+    if (k.t === "wall" || k.t === "laser") {
+      pts.push({ x: c + .5 - dx * .5, y: r + .5 - dy * .5 });
+      return finish(pts, mirrors, "wall", { r, c });
+    }
+    if (k.t === "target" || k.t === "bomb") {
+      pts.push({ x: c + .5, y: r + .5 });
+      return finish(pts, mirrors, k.t, { r, c });
+    }
+    if (k.t === "mirror") {
+      pts.push({ x: c + .5, y: r + .5 }); mirrors.push(pts.length - 1);
+      if (k.o === "/") { const t = dx; dx = -dy; dy = -t; } else { const t = dx; dx = dy; dy = t; }
+    }
+  }
+  return finish(pts, mirrors, "loop", null);
+}
+function finish(pts, mirrors, res, at) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  return { pts, mirrors, res, at, cum, total: cum[cum.length - 1] };
+}
+/*CORE-END*/
+
+/* ================= Storage ================= */
+const SAVE_KEY = "laser-mirrors-save-v1";
+let save = { unlocked: 1, stars: [0,0,0,0,0,0,0,0], muted: false };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (s && Array.isArray(s.stars)) save = Object.assign(save, s);
+} catch (e) {}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+/* ================= Audio ================= */
+let AC = null, master = null;
+function ensureAudio() {
+  if (!AC) {
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = .55; master.connect(AC.destination);
+    } catch (e) { AC = null; }
+  }
+  if (AC && AC.state === "suspended") AC.resume();
+}
+function tone(f, d, type = "sine", v = .2, f2 = null, delay = 0) {
+  if (!AC || save.muted) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .05);
+}
+function noise(d, v = .3, freq = 1000, delay = 0, ftype = "lowpass") {
+  if (!AC || save.muted) return;
+  const t = AC.currentTime + delay, len = Math.floor(AC.sampleRate * d);
+  const buf = AC.createBuffer(1, len, AC.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const fl = AC.createBiquadFilter(); fl.type = ftype; fl.frequency.value = freq;
+  const g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  src.connect(fl); fl.connect(g); g.connect(master); src.start(t);
+}
+const SFX = {
+  rotate() { tone(1100, .05, "square", .05, 1500); tone(520, .06, "triangle", .08, null, .02); },
+  locked() { tone(150, .2, "sawtooth", .1, 80); },
+  fire() { tone(1900, .45, "sawtooth", .1, 160); tone(950, .3, "square", .05, 120); noise(.3, .14, 3500); },
+  ping(i) { tone(1300 + i * 140, .14, "sine", .12, 2400); },
+  win() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .38, "triangle", .17, null, i * .085));
+    tone(2093, .9, "sine", .07, null, .45); noise(.6, .1, 5000, 0, "highpass");
+  },
+  bomb() { noise(1.1, .55, 700); tone(130, .8, "sawtooth", .22, 28); tone(60, .9, "sine", .3, 25); },
+  miss() { tone(420, .35, "triangle", .14, 90); noise(.2, .06, 2000); },
+  fail() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, "square", .08, null, i * .2)); },
+  alarm() { tone(920, .13, "square", .07); tone(690, .13, "square", .07, null, .16); },
+  click() { tone(760, .05, "triangle", .07); },
+  victory() {
+    const n = [523, 659, 784, 1047, 784, 1047, 1319, 1568];
+    n.forEach((f, i) => { tone(f, .3, "triangle", .15, null, i * .12); tone(f / 2, .3, "sine", .08, null, i * .12); });
+    tone(2093, 1.4, "sine", .08, null, 1); noise(1, .08, 6000, .9, "highpass");
+  }
+};
+
+/* ================= DOM ================= */
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), stage = $("stage");
+const TIME_LIMIT = 45, SHOTS = 3;
+let dpr = 1, cs = 40, ox = 0, oy = 0;
+
+const G = {
+  i: 0, L: null, shots: SHOTS, time: TIME_LIMIT, phase: "menu",
+  beam: null, residual: null, parts: [], rings: [], shake: 0, flash: 0,
+  lastSec: 99, hover: null, targetBoom: 0, bombBoom: null
+};
+
+function layout() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(1, Math.floor(W * dpr)); cv.height = Math.max(1, Math.floor(H * dpr));
+  if (!G.L) return;
+  const pad = Math.max(8, Math.min(W, H) * .03);
+  cs = Math.floor(Math.min((W - pad * 2) / G.L.cols, (H - pad * 2) / G.L.rows));
+  cs = Math.max(cs, 18);
+  ox = Math.round((W - cs * G.L.cols) / 2); oy = Math.round((H - cs * G.L.rows) / 2);
+}
+new ResizeObserver(layout).observe(stage);
+window.addEventListener("resize", layout);
+
+/* ================= HUD ================= */
+function updateHUD() {
+  $("lvNum").textContent = (G.i + 1) + "/8";
+  let h = "";
+  for (let k = 0; k < SHOTS; k++) h += `<span class="bat ${k < G.shots ? "" : "empty"}">🔋</span>`;
+  $("shots").innerHTML = h;
+  $("time").textContent = Math.max(0, Math.ceil(G.time));
+  $("fire").disabled = G.phase !== "aim";
+  document.body.classList.toggle("alarm", G.time <= 10 && (G.phase === "aim" || G.phase === "firing"));
+}
+function starsHTML(n) {
+  let s = ""; for (let k = 0; k < 3; k++) s += k < n ? `<span class="on" style="animation-delay:${.15 + k * .18}s">★</span>` : `<span class="off">★</span>`;
+  return s;
+}
+function buildMenu() {
+  const g = $("lvGrid"); g.innerHTML = "";
+  for (let k = 0; k < 8; k++) {
+    const b = document.createElement("button"); b.className = "lv";
+    const locked = k + 1 > save.unlocked;
+    b.disabled = locked;
+    if (locked) b.innerHTML = "🔒";
+    else {
+      let st = ""; for (let j = 0; j < 3; j++) st += j < save.stars[k] ? "★" : `<span class="off">★</span>`;
+      b.innerHTML = `${k + 1}<small>${st}</small>`;
+    }
+    b.onclick = () => { ensureAudio(); SFX.click(); startLevel(k); };
+    g.appendChild(b);
+  }
+  const tot = save.stars.reduce((a, b) => a + b, 0);
+  $("totalStars").textContent = `⭐ مجموع النجوم: ${tot} / 24`;
+  $("btnPlay").textContent = save.stars.some(s => s) ? "▶ تابع" : "▶ ابدأ";
+}
+function showMenu() {
+  G.phase = "menu"; G.token = (G.token || 0) + 1; document.body.classList.remove("alarm");
+  hideAll(); buildMenu(); $("menu").classList.add("show"); updateHUD();
+}
+function hideAll() { ["menu", "result", "victory"].forEach(id => $(id).classList.remove("show")); }
+
+/* ================= Game flow ================= */
+function startLevel(i) {
+  hideAll();
+  G.token = (G.token || 0) + 1;
+  G.i = i; G.L = parseLevel(LEVELS[i]);
+  G.shots = SHOTS; G.time = TIME_LIMIT; G.phase = "aim";
+  G.beam = null; G.residual = null; G.parts = []; G.rings = []; G.shake = 0; G.flash = 0;
+  G.lastSec = 99; G.targetBoom = 0; G.bombBoom = null;
+  $("lvTitle").innerHTML = `<span>${LEVELS[i].name}</span> — ${LEVELS[i].hint}`;
+  layout(); updateHUD();
+}
+function fire() {
+  if (G.phase !== "aim") return;
+  ensureAudio();
+  G.shots--; G.residual = null;
+  const tr = trace(G.L);
+  G.beam = Object.assign(tr, { len: 0, pinged: 0 });
+  G.phase = "firing"; SFX.fire(); updateHUD();
+  const l = G.L.laser; burst(l.c + .5 + l.dx * .4, l.r + .5 + l.dy * .4, 14, ["#ff2a6d", "#fff", "#ffb3c8"], 3);
+}
+function endBeam() {
+  const b = G.beam;
+  if (b.res === "target") {
+    G.phase = "won"; SFX.win();
+    G.targetBoom = 1; G.flash = 1;
+    const p = b.pts[b.pts.length - 1];
+    burst(p.x, p.y, 90, ["#fff", "#ffd23f", "#22e6ff", "#ff2a6d", "#b6fffb"], 7);
+    G.rings.push({ x: p.x, y: p.y, r: 0, a: 1, col: "255,255,255" }, { x: p.x, y: p.y, r: 0, a: 1, col: "255,210,63", d: .15 });
+    const tk = G.token; setTimeout(() => { if (tk === G.token) levelWon(); }, 1300);
+    return;
+  }
+  if (b.res === "bomb") {
+    SFX.bomb(); G.shake = 18; G.flash = .7;
+    const p = b.pts[b.pts.length - 1];
+    G.bombBoom = { r: b.at.r, c: b.at.c, t: 1 };
+    burst(p.x, p.y, 80, ["#ff3b1e", "#ffae00", "#ffd23f", "#444", "#fff"], 8);
+    G.rings.push({ x: p.x, y: p.y, r: 0, a: 1, col: "255,80,30" });
+  } else {
+    SFX.miss();
+    const p = b.pts[b.pts.length - 1]; burst(p.x, p.y, 16, ["#ff2a6d", "#ffd0dd"], 3);
+  }
+  G.residual = { pts: b.pts, cum: b.cum, total: b.total, alpha: 1 };
+  G.beam = null;
+  if (G.shots <= 0) {
+    G.phase = "over"; updateHUD();
+    const tk = G.token;
+    setTimeout(() => { if (tk === G.token) levelFailed("نفدت الطاقة! استُهلكت الطلقات الثلاث دون إصابة الهدف."); }, 1000);
+  } else if (G.time <= 0) {
+    G.phase = "over"; updateHUD(); levelFailed("انتهى الوقت! دوّى جرس الإنذار قبل إصابة الهدف.");
+  } else { G.phase = "aim"; updateHUD(); }
+}
+function levelWon() {
+  const stars = Math.max(1, Math.min(3, G.shots + 1));
+  save.stars[G.i] = Math.max(save.stars[G.i], stars);
+  save.unlocked = Math.max(save.unlocked, Math.min(8, G.i + 2));
+  persist();
+  if (G.i === 7) { showVictory(); return; }
+  const msgs = ["", "نجحت في الطلقة الأخيرة!", "إصابة رائعة!", "إصابة مثالية من الطلقة الأولى!"];
+  $("resCard").className = "card win";
+  $("resCard").innerHTML = `
+    <h2>اكتملت المهمة! ✨</h2>
+    <div class="stars">${starsHTML(stars)}</div>
+    <p>${msgs[stars]}<br>الوقت المتبقي: ${Math.ceil(G.time)} ثانية</p>
+    <div class="btns">
+      <button class="btn primary" id="rNext">المستوى التالي ◀</button>
+      <button class="btn" id="rRetry">🔄 إعادة</button>
+      <button class="btn" id="rMenu">🏠 القائمة</button>
+    </div>`;
+  $("result").classList.add("show");
+  $("rNext").onclick = () => { SFX.click(); startLevel(G.i + 1); };
+  $("rRetry").onclick = () => { SFX.click(); startLevel(G.i); };
+  $("rMenu").onclick = () => { SFX.click(); showMenu(); };
+}
+function levelFailed(msg) {
+  SFX.fail(); document.body.classList.remove("alarm");
+  $("resCard").className = "card fail";
+  $("resCard").innerHTML = `
+    <h2>فشلت المهمة</h2>
+    <div style="font-size:3rem;margin:4px 0">🚨</div>
+    <p>${msg}</p>
+    <div class="btns">
+      <button class="btn danger" id="rRetry">🔄 إعادة المحاولة</button>
+      <button class="btn" id="rMenu">🏠 القائمة</button>
+    </div>`;
+  $("result").classList.add("show");
+  $("rRetry").onclick = () => { SFX.click(); startLevel(G.i); };
+  $("rMenu").onclick = () => { SFX.click(); showMenu(); };
+}
+function showVictory() {
+  G.phase = "menu"; hideAll(); SFX.victory();
+  const tot = save.stars.reduce((a, b) => a + b, 0);
+  const avg = Math.round(tot / 8);
+  $("vStars").innerHTML = starsHTML(Math.max(1, avg));
+  $("vTotal").textContent = `⭐ ${tot} / 24 نجمة` + (tot === 24 ? " — أداء أسطوري!" : "");
+  $("vList").innerHTML = LEVELS.map((l, k) =>
+    `<div><span>${k + 1}. ${l.name}</span><span>${"★".repeat(save.stars[k])}${"☆".repeat(3 - save.stars[k])}</span></div>`).join("");
+  $("victory").classList.add("show");
+}
+
+/* ================= Input ================= */
+function cellAt(ev) {
+  const r = cv.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const c = Math.floor((x - ox) / cs), rr = Math.floor((y - oy) / cs);
+  if (!G.L || c < 0 || rr < 0 || c >= G.L.cols || rr >= G.L.rows) return null;
+  return { r: rr, c };
+}
+cv.addEventListener("pointerdown", ev => {
+  ensureAudio();
+  if (G.phase !== "aim") return;
+  const p = cellAt(ev); if (!p) return;
+  const k = G.L.cells[p.r][p.c];
+  if (!k || k.t !== "mirror") return;
+  if (k.fixed) { k.wig = 1; SFX.locked(); return; }
+  k.ang += 90; k.o = k.o === "/" ? "\\" : "/";
+  G.residual = null; SFX.rotate();
+  burst(p.c + .5, p.r + .5, 6, ["#22e6ff", "#b6fffb"], 2);
+});
+cv.addEventListener("pointermove", ev => { G.hover = cellAt(ev); });
+cv.addEventListener("pointerleave", () => { G.hover = null; });
+$("fire").onclick = fire;
+$("btnMenu").onclick = () => { ensureAudio(); SFX.click(); showMenu(); };
+$("btnRestart").onclick = () => { ensureAudio(); if (G.phase === "menu") return; SFX.click(); startLevel(G.i); };
+$("btnSound").onclick = () => { save.muted = !save.muted; persist(); $("btnSound").textContent = save.muted ? "🔇" : "🔊"; ensureAudio(); SFX.click(); };
+$("btnSound").textContent = save.muted ? "🔇" : "🔊";
+$("btnPlay").onclick = () => {
+  ensureAudio(); SFX.click();
+  let k = save.stars.findIndex((s, i) => s === 0 && i < save.unlocked);
+  if (k < 0) k = Math.min(save.unlocked, 8) - 1;
+  startLevel(k);
+};
+$("btnHelp").onclick = () => { SFX.click(); $("help").classList.toggle("show"); };
+$("vMenu").onclick = () => { SFX.click(); showMenu(); };
+$("vAgain").onclick = () => { SFX.click(); startLevel(0); };
+window.addEventListener("keydown", e => {
+  if ((e.code === "Space" || e.code === "Enter") && G.phase === "aim") { e.preventDefault(); fire(); }
+});
+
+/* ================= Effects ================= */
+function burst(x, y, n, cols, spd) {
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, v = (Math.random() * .8 + .2) * spd;
+    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .8 + Math.random() * 1.2,
+      col: cols[(Math.random() * cols.length) | 0], s: .04 + Math.random() * .07 });
+  }
+}
+
+/* ================= Update ================= */
+const BEAM_SPEED = 16; // cells per second
+function update(dt) {
+  if (G.phase === "aim" || G.phase === "firing") {
+    G.time -= dt;
+    const sec = Math.ceil(G.time);
+    if (sec !== G.lastSec) {
+      G.lastSec = sec;
+      if (sec <= 10 && sec > 0) SFX.alarm();
+      updateHUD();
+    }
+    if (G.time <= 0 && G.phase === "aim") {
+      G.time = 0; G.phase = "over"; updateHUD();
+      levelFailed("انتهى الوقت! دوّى جرس الإنذار قبل إصابة الهدف.");
+    }
+  }
+  if (G.beam) {
+    const b = G.beam; b.len += BEAM_SPEED * dt;
+    while (b.pinged < b.mirrors.length && b.len >= b.cum[b.mirrors[b.pinged]]) {
+      const p = b.pts[b.mirrors[b.pinged]];
+      SFX.ping(b.pinged); burst(p.x, p.y, 10, ["#ff2a6d", "#fff", "#22e6ff"], 2.5);
+      b.pinged++;
+    }
+    if (b.len >= b.total) { b.len = b.total; endBeam(); }
+  }
+  if (G.residual) G.residual.alpha = Math.max(.28, G.residual.alpha - dt * .8);
+  if (G.L) for (const row of G.L.cells) for (const k of row) if (k && k.t === "mirror") {
+    k.disp += (k.ang - k.disp) * Math.min(1, dt * 16);
+    if (k.wig > 0) k.wig = Math.max(0, k.wig - dt * 2.5);
+  }
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; p.life -= p.dec * dt; }
+  G.parts = G.parts.filter(p => p.life > 0);
+  for (const r of G.rings) { if (r.d > 0) { r.d -= dt; continue; } r.r += dt * 6; r.a -= dt * 1.3; }
+  G.rings = G.rings.filter(r => r.a > 0);
+  G.shake = Math.max(0, G.shake - dt * 40);
+  G.flash = Math.max(0, G.flash - dt * 2.2);
+  if (G.targetBoom > 0) G.targetBoom = Math.max(0, G.targetBoom - dt * .9);
+  if (G.bombBoom) { G.bombBoom.t -= dt * 1.2; if (G.bombBoom.t <= 0) G.bombBoom = null; }
+}
+
+/* ================= Draw ================= */
+const X = c => ox + c * cs, Y = r => oy + r * cs;
+function rrect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawBoard(t) {
+  const L = G.L, W = cs * L.cols, H = cs * L.rows;
+  ctx.save();
+  ctx.shadowColor = "rgba(34,230,255,.45)"; ctx.shadowBlur = 24;
+  rrect(ox - 6, oy - 6, W + 12, H + 12, 12); ctx.fillStyle = "#081226"; ctx.fill();
+  ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = "rgba(34,230,255,.55)"; ctx.stroke();
+  for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
+    ctx.fillStyle = (r + c) % 2 ? "#0b1830" : "#0d1c37";
+    ctx.fillRect(X(c), Y(r), cs, cs);
+  }
+  ctx.strokeStyle = "rgba(34,230,255,.09)"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let c = 1; c < L.cols; c++) { ctx.moveTo(X(c) + .5, oy); ctx.lineTo(X(c) + .5, oy + H); }
+  for (let r = 1; r < L.rows; r++) { ctx.moveTo(ox, Y(r) + .5); ctx.lineTo(ox + W, Y(r) + .5); }
+  ctx.stroke();
+  // scan sweep
+  const sy = oy + ((t * .25) % 1) * H;
+  const g = ctx.createLinearGradient(0, sy - cs, 0, sy);
+  g.addColorStop(0, "rgba(34,230,255,0)"); g.addColorStop(1, "rgba(34,230,255,.07)");
+  ctx.fillStyle = g; ctx.fillRect(ox, Math.max(oy, sy - cs), W, Math.min(cs, sy - oy));
+  // corner brackets
+  ctx.strokeStyle = "#22e6ff"; ctx.lineWidth = 3; ctx.shadowColor = "#22e6ff"; ctx.shadowBlur = 10;
+  const b = Math.min(22, cs * .6);
+  [[ox - 6, oy - 6, 1, 1], [ox + W + 6, oy - 6, -1, 1], [ox - 6, oy + H + 6, 1, -1], [ox + W + 6, oy + H + 6, -1, -1]].forEach(([x, y, sx, sy2]) => {
+    ctx.beginPath(); ctx.moveTo(x, y + b * sy2); ctx.lineTo(x, y); ctx.lineTo(x + b * sx, y); ctx.stroke();
+  });
+  ctx.restore();
+}
+function drawWall(r, c) {
+  const x = X(c) + 2, y = Y(r) + 2, s = cs - 4;
+  ctx.save();
+  const g = ctx.createLinearGradient(x, y, x + s, y + s);
+  g.addColorStop(0, "#2a3756"); g.addColorStop(1, "#111a2e");
+  rrect(x, y, s, s, cs * .1); ctx.fillStyle = g; ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = "rgba(255,200,40,.13)"; ctx.lineWidth = cs * .09;
+  for (let k = -2; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + k * s * .35, y + s); ctx.lineTo(x + k * s * .35 + s, y); ctx.stroke(); }
+  ctx.restore();
+  ctx.save();
+  rrect(x, y, s, s, cs * .1); ctx.strokeStyle = "#4b6290"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "#6f86b5";
+  [[.16, .16], [.84, .16], [.16, .84], [.84, .84]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(x + s * a, y + s * b, cs * .035, 0, 7); ctx.fill(); });
+  ctx.restore();
+}
+function drawTarget(r, c, t) {
+  const cx = X(c) + cs / 2, cy = Y(r) + cs / 2;
+  const pulse = .5 + .5 * Math.sin(t * 4);
+  ctx.save();
+  const R = cs * (.44 + pulse * .05) * (1 + G.targetBoom * 1.2);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.4);
+  g.addColorStop(0, `rgba(255,80,80,${.45 + pulse * .25 + G.targetBoom})`); g.addColorStop(1, "rgba(255,40,60,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.4, 0, 7); ctx.fill();
+  ctx.shadowColor = "#ff3b4e"; ctx.shadowBlur = 14 + pulse * 12;
+  ctx.strokeStyle = `rgba(255,120,130,${.5 + pulse * .5})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, cs * .42, 0, 7); ctx.stroke();
+  ctx.font = `${cs * .6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = 1 - G.targetBoom * .6;
+  ctx.fillText("🎯", cx, cy + cs * .03);
+  ctx.restore();
+}
+function drawBomb(r, c, t) {
+  const cx = X(c) + cs / 2, cy = Y(r) + cs / 2;
+  const boom = G.bombBoom && G.bombBoom.r === r && G.bombBoom.c === c;
+  const pulse = .5 + .5 * Math.sin(t * 6 + r + c);
+  ctx.save();
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * .6);
+  g.addColorStop(0, `rgba(255,40,0,${.25 + pulse * .3 + (boom ? G.bombBoom.t : 0)})`); g.addColorStop(1, "rgba(255,40,0,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, cs * .6, 0, 7); ctx.fill();
+  if (!boom || G.bombBoom.t < .3) {
+    ctx.font = `${cs * .58}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("💣", cx, cy + cs * .03);
+  }
+  ctx.restore();
+}
+function drawMirror(r, c, k, t) {
+  const cx = X(c) + cs / 2, cy = Y(r) + cs / 2;
+  const col = k.fixed ? "#ff3b4e" : "#22e6ff";
+  const hov = G.hover && G.hover.r === r && G.hover.c === c && !k.fixed && G.phase === "aim";
+  ctx.save();
+  // pad
+  ctx.beginPath(); ctx.arc(cx, cy, cs * .42, 0, 7);
+  ctx.fillStyle = k.fixed ? "rgba(255,59,78,.1)" : `rgba(34,230,255,${hov ? .2 : .07})`; ctx.fill();
+  ctx.setLineDash(k.fixed ? [] : [cs * .08, cs * .06]);
+  ctx.lineDashOffset = -t * 10;
+  ctx.strokeStyle = k.fixed ? "rgba(255,59,78,.75)" : `rgba(34,230,255,${hov ? .9 : .45})`;
+  ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+  if (k.fixed) {
+    ctx.fillStyle = "#ff8a95";
+    for (let a = 0; a < 4; a++) { const an = a * Math.PI / 2 + Math.PI / 4; ctx.beginPath(); ctx.arc(cx + Math.cos(an) * cs * .36, cy + Math.sin(an) * cs * .36, cs * .03, 0, 7); ctx.fill(); }
+  }
+  // mirror body
+  const wig = k.wig > 0 ? Math.sin(k.wig * 30) * 8 * k.wig : 0;
+  ctx.translate(cx, cy); ctx.rotate((k.disp + wig) * Math.PI / 180);
+  const len = cs * .84, th = Math.max(4, cs * .13);
+  ctx.shadowColor = col; ctx.shadowBlur = 16;
+  const g = ctx.createLinearGradient(0, -th / 2, 0, th / 2);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(.45, k.fixed ? "#ffc2c8" : "#c8f7ff"); g.addColorStop(1, k.fixed ? "#9c1a2a" : "#0d7da0");
+  rrect(-len / 2, -th / 2, len, th, th / 2); ctx.fillStyle = g; ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+}
+function drawCannon(t) {
+  const l = G.L.laser, cx = X(l.c) + cs / 2, cy = Y(l.r) + cs / 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(l.dy, l.dx));
+  // base
+  const g = ctx.createLinearGradient(-cs * .4, -cs * .4, cs * .4, cs * .4);
+  g.addColorStop(0, "#3b4a70"); g.addColorStop(1, "#141c33");
+  rrect(-cs * .42, -cs * .38, cs * .62, cs * .76, cs * .12); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = "#7a8fc0"; ctx.lineWidth = 1.5; ctx.stroke();
+  // barrel
+  const bg = ctx.createLinearGradient(0, -cs * .14, 0, cs * .14);
+  bg.addColorStop(0, "#9aa8c8"); bg.addColorStop(.5, "#e6ecff"); bg.addColorStop(1, "#56627f");
+  ctx.fillStyle = bg; ctx.fillRect(0, -cs * .13, cs * .5, cs * .26);
+  ctx.fillStyle = "#1a2035"; ctx.fillRect(cs * .42, -cs * .16, cs * .08, cs * .32);
+  // core
+  const pulse = .5 + .5 * Math.sin(t * 5);
+  ctx.shadowColor = "#ff2a6d"; ctx.shadowBlur = 12 + pulse * 14 + (G.phase === "firing" ? 20 : 0);
+  ctx.fillStyle = `rgba(255,${60 + pulse * 80},${120 + pulse * 60},1)`;
+  ctx.beginPath(); ctx.arc(-cs * .1, 0, cs * .14, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-cs * .1, 0, cs * .05, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawBeam(B, len, alpha, t, head) {
+  const pts = B.pts, cum = B.cum;
+  const path = new Path2D(); path.moveTo(X(pts[0].x), Y(pts[0].y));
+  let hx = X(pts[0].x), hy = Y(pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    if (cum[i] <= len) { hx = X(pts[i].x); hy = Y(pts[i].y); path.lineTo(hx, hy); }
+    else {
+      const f = (len - cum[i - 1]) / (cum[i] - cum[i - 1]);
+      hx = X(pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f); hy = Y(pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f);
+      path.lineTo(hx, hy); break;
+    }
+  }
+  const fl = 1 + Math.sin(t * 45) * .1;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.shadowColor = "#ff2a6d"; ctx.shadowBlur = cs * .6;
+  ctx.strokeStyle = "rgba(255,42,109,.5)"; ctx.lineWidth = cs * .26 * fl; ctx.stroke(path);
+  ctx.shadowBlur = cs * .3; ctx.strokeStyle = "#ff5c8d"; ctx.lineWidth = cs * .11; ctx.stroke(path);
+  ctx.shadowBlur = cs * .15; ctx.shadowColor = "#fff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, cs * .04); ctx.stroke(path);
+  if (head) {
+    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, cs * .45);
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.3, "rgba(255,90,140,.8)"); g.addColorStop(1, "rgba(255,42,109,0)");
+    ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, cs * .45, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function draw(t) {
+  const W = cv.width / dpr, H = cv.height / dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!G.L) return;
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - .5) * G.shake, (Math.random() - .5) * G.shake);
+  drawBoard(t);
+  const L = G.L;
+  for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
+    const k = L.cells[r][c]; if (!k) continue;
+    if (k.t === "wall") drawWall(r, c);
+    else if (k.t === "target") drawTarget(r, c, t);
+    else if (k.t === "bomb") drawBomb(r, c, t);
+  }
+  if (G.residual) drawBeam(G.residual, G.residual.total, G.residual.alpha, t, false);
+  if (G.beam) drawBeam(G.beam, G.beam.len, 1, t, true);
+  for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
+    const k = L.cells[r][c]; if (k && k.t === "mirror") drawMirror(r, c, k, t);
+  }
+  drawCannon(t);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const p of G.parts) {
+    ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), cs * p.s * (.5 + p.life * .5), 0, 7); ctx.fill();
+  }
+  for (const rg of G.rings) {
+    if (rg.d > 0) continue;
+    ctx.globalAlpha = Math.max(0, rg.a); ctx.strokeStyle = `rgb(${rg.col})`; ctx.lineWidth = cs * .12 * rg.a + 1;
+    ctx.beginPath(); ctx.arc(X(rg.x), Y(rg.y), rg.r * cs, 0, 7); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash * .38})`; ctx.fillRect(0, 0, W, H); }
+}
+
+/* ================= Loop ================= */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  update(dt); draw(now / 1000);
+  requestAnimationFrame(loop);
+}
+G.L = parseLevel(LEVELS[0]); layout();
+buildMenu(); updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
